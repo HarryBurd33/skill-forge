@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Reject empty required metadata fields even when another field follows on the next line.
+
 ## 0.4.2 — 2026-11-08
 
 - Add an optional standard-library resource manifest checker with explicit permitted files, exact hashes, provenance and sharing constraints.

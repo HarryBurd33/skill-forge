@@ -65,6 +65,14 @@ print(json.dumps({q: [x['id'] for x in m.search_questions(skill, q)] for q in ['
     def tearDown(self):
         self.temp.cleanup()
 
+    def test_empty_description_cannot_consume_the_next_metadata_key(self):
+        with self.assertRaisesRegex(forge.ForgeError, "description"):
+            forge.metadata("---\nname: sample\ndescription: \n\ncompatibility: Python\n---\n")
+
+    def test_required_fields_accept_indented_plain_values(self):
+        meta = forge.metadata("---\nname:\n  sample\ndescription: \n\n  Build useful skills.\ncompatibility: Python\n---\n")
+        self.assertEqual(meta, {"name": "sample", "description": "Build useful skills.", "compatibility": "Python"})
+
     def test_optional_compatibility_contract(self):
         original = (self.skill / "SKILL.md").read_text(encoding="utf-8")
         for scalar in ('"P"', '"' + 'x' * 500 + '"', "'Python 3.9 or newer'", '>\n  Python 3.9\n  with file access', '|\n  Python 3.9\n  with file access', '"null"'):

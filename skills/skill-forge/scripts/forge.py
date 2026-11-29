@@ -155,9 +155,11 @@ def metadata(text):
     head = parts[0][4:]
     values = {}
     for key in ("name", "description"):
-        match = re.search(r"^" + key + r":\s*(.+)$", head, re.M)
+        # The first value line can be inline or indented beneath the key.
+        # An unindented following key cannot supply an empty field's value.
+        match = re.search(r"^" + key + r":[ \t]*(?:(\S[^\n]*)|\n(?:[ \t]*\n)*[ \t]+(\S[^\n]*))?", head, re.M)
         require(match is not None, "Frontmatter requires {}".format(key))
-        value = match.group(1).strip()
+        value = (match.group(1) or match.group(2) or "").strip()
         if value in ("|", ">", "|-", ">-"):
             tail = head[match.end():]
             lines = []
