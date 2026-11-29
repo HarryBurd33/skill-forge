@@ -101,11 +101,25 @@ sys.exit(int(os.environ.get('ANALYZER_EXIT','0')))
     def args(self, *tail):
         return type('Args',(),dict(command=[str(self.analyzer),*tail],diagnostic=str(self.diag),timeout=10,probe_timeout=2))()
 
-    def run_case(self,args=None,env=None,runner=None):
+    def run_case(self,args=None,env=None,runner=None,wait_for=None):
         original_make=rea.tempfile.mkdtemp
         def make(*a,**kw):
             root=original_make(*a,**kw); self.owned_roots.add(Path(root)); return root
-        with mock.patch.object(rea.platform,'system',return_value='Darwin'), mock.patch.object(rea.subprocess,'Popen',side_effect=self.popen), mock.patch.object(rea.tempfile,'mkdtemp',side_effect=make):
+        def popen(argv, **kwargs):
+            child = self.popen(argv, **kwargs)
+            if wait_for is not None and argv[0] == str(wait_for[0]):
+                # Arm the short test timeout only after the stub has started.
+                try:
+                    self.wait_log(wait_for[1])
+                except BaseException:
+                    try:
+                        os.killpg(child.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    child.communicate()
+                    raise
+            return child
+        with mock.patch.object(rea.platform,'system',return_value='Darwin'), mock.patch.object(rea.subprocess,'Popen',side_effect=popen), mock.patch.object(rea.tempfile,'mkdtemp',side_effect=make):
             return rea.execute(args or self.args(), runner or rea.Runner(), env or self.env)
 
     def wait_log(self,path):
@@ -332,16 +346,19 @@ runpy.run_path(sys.argv.pop(1),run_name='__main__')
 
     def test_compiler_probe_timeout_uses_sigint_and_retains_state(self):
         args=self.args(); args.diagnostic=None
-        self.compiler.write_text("#!/usr/bin/env python3\nimport os,signal,time\nfrom pathlib import Path\nsignal.signal(signal.SIGINT,lambda *a: (Path(os.environ['COMPILER_LOG']).write_text('SIGINT'),exit(3)))\nwhile True: time.sleep(.02)\n")
+        ready = self.root / 'compiler-ready.json'
+        self.compiler.write_text("#!/usr/bin/env python3\nimport os,signal,time\nfrom pathlib import Path\nsignal.signal(signal.SIGINT,lambda *a: (Path(os.environ['COMPILER_LOG']).write_text('SIGINT'),exit(3)))\nPath(os.environ['COMPILER_READY']).write_text('true')\nwhile True: time.sleep(.02)\n")
         args.probe_timeout=.3
-        with self.assertRaises(rea.Refused): self.run_case(args)
+        with self.assertRaises(rea.Refused):
+            self.run_case(args, dict(self.env, COMPILER_READY=str(ready)), wait_for=(self.compiler, ready))
         self.assertEqual(Path(self.env['COMPILER_LOG']).read_text(),'SIGINT')
         self.assertTrue(any(root.exists() for root in self.owned_roots))
         self.assertFalse(Path(self.env['ANALYZER_LOG']).exists())
 
     def test_timeout_settles_root_and_retains_uncertain_state(self):
         args=self.args(); args.timeout=.2
-        self.assertEqual(self.run_case(args,dict(self.env,WAIT_FILE=str(self.root/'never'))),124)
+        self.assertEqual(self.run_case(args, dict(self.env, WAIT_FILE=str(self.root/'never')),
+                                       wait_for=(self.analyzer, self.env['ANALYZER_LOG'])), 124)
         log=self.wait_log(self.env['ANALYZER_LOG']); self.assertTrue(Path(log['root']).exists())
         with self.assertRaises(ProcessLookupError): os.kill(log['pid'],0)
 
