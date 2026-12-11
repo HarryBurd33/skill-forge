@@ -69,9 +69,38 @@ print(json.dumps({q: [x['id'] for x in m.search_questions(skill, q)] for q in ['
         with self.assertRaisesRegex(forge.ForgeError, "description"):
             forge.metadata("---\nname: sample\ndescription: \n\ncompatibility: Python\n---\n")
 
+    def test_metadata_rejects_quoted_blank_description(self):
+        for description in ('"   "', "'   '"):
+            with self.subTest(description=description):
+                with self.assertRaisesRegex(forge.ForgeError, "Empty frontmatter description"):
+                    forge.metadata("---\nname: sample\ndescription: {}\n---\n".format(description))
+
     def test_required_fields_accept_indented_plain_values(self):
         meta = forge.metadata("---\nname:\n  sample\ndescription: \n\n  Build useful skills.\ncompatibility: Python\n---\n")
         self.assertEqual(meta, {"name": "sample", "description": "Build useful skills.", "compatibility": "Python"})
+
+    def test_metadata_requires_exact_closing_delimiter(self):
+        head = "---\nname: sample\ndescription: Build useful skills.\n"
+        for ending in ("", "---typo\n", "--- # comment\n"):
+            with self.subTest(ending=ending):
+                with self.assertRaisesRegex(forge.ForgeError, "closing ---"):
+                    forge.metadata(head + ending)
+        self.assertEqual(forge.metadata(head + "---")["name"], "sample")
+
+    def test_metadata_rejects_duplicate_supported_fields(self):
+        head = "---\nname: sample\ndescription: Build useful skills.\ncompatibility: Python\n"
+        for key, value in (("name", "other"), ("description", ""), ("compatibility", "Node")):
+            with self.subTest(key=key):
+                duplicate = "{}: {}\n".format(key, value)
+                with self.assertRaisesRegex(forge.ForgeError, "Duplicate frontmatter " + key):
+                    forge.metadata(head + duplicate + "---\n")
+
+    def test_metadata_ignores_delimiters_in_block_values_and_fields_in_body(self):
+        text = (
+            "---\nname: sample\ndescription: |\n  Build useful skills.\n  ---\n"
+            "  Keep the explanation.\n---\ndescription: Body heading\n"
+        )
+        self.assertEqual(forge.metadata(text)["description"], "Build useful skills. --- Keep the explanation.")
 
     def test_optional_compatibility_contract(self):
         original = (self.skill / "SKILL.md").read_text(encoding="utf-8")
