@@ -150,9 +150,15 @@ def private_root(path, target=None):
 
 def metadata(text):
     require(text.startswith("---\n"), "SKILL.md must start with YAML frontmatter")
-    parts = text.split("\n---", 1)
-    require(len(parts) == 2, "SKILL.md frontmatter needs a closing ---")
-    head = parts[0][4:]
+    remainder = text[4:]
+    closing = re.search(r"^---$", remainder, re.M)
+    require(closing is not None, "SKILL.md frontmatter needs a closing --- on its own line")
+    head = remainder[:closing.start()]
+    seen = set()
+    for key in re.findall(r"^(name|description|compatibility):", head, re.M):
+        require(key not in seen, "Duplicate frontmatter {}".format(key))
+        seen.add(key)
+
     values = {}
     for key in ("name", "description"):
         # The first value line can be inline or indented beneath the key.
@@ -171,7 +177,7 @@ def metadata(text):
             value = " ".join(lines)
         else:
             value = value.strip("\"'")
-        require(bool(value), "Empty frontmatter {}".format(key))
+        require(bool(value.strip()), "Empty frontmatter {}".format(key))
         values[key] = value
     name = values["name"]
     require(len(name) <= 64 and re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name), "name must be <=64 lowercase letters, numbers, and single hyphens")
