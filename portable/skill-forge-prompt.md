@@ -12,7 +12,7 @@ their references below describe capabilities, not tools available in plain chat.
 Generated from canonical instructions and all reference, template, question,
 and bundled sub-skill resources. Edit those sources and regenerate this file; do not edit this bundle.
 
-Source SHA-256: `9bab5513eb8dceb294ea325e59427b62f2d3783ef589d03ee104001ac63f2780`
+Source SHA-256: `3cd1b9ca0084624c366db3aa43b6c1ce11b6a489044967832bdb367367a2a803`
 
 <a id="resource-skill-md"></a>
 
@@ -23,7 +23,7 @@ name: skill-forge
 description: Create reusable agent skills from ideas, conversations or project workflows; improve existing skills or Skill Forge from observed failures. Use when asked to turn this conversation or project into a skill, not merely perform its domain task or write a one-off prompt.
 license: MIT
 metadata:
-  version: "0.4.2"
+  version: "0.4.3"
 ---
 
 # Skill Forge

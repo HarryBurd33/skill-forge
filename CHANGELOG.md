@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.3 — 2026-12-11
 
 - Reject empty required metadata fields even when another field follows on the next line.
 - Require `---` on its own line to close frontmatter. Reject duplicate `name`, `description`, and `compatibility` fields and quoted descriptions that contain only whitespace.
